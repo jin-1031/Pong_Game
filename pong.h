@@ -54,6 +54,14 @@ struct Game {
     int score[2]={}, rally=0,best=0,bounces=0,pending=0;
     int goal=11;
     double wait=0,acc=0,flash=0;
+    // 240 Hz 기준 서브 편도 1초, 랠리 최대 충전 0.4초
+    static constexpr int sweep=240, fullCharge=96;
+    int serveTick=0, chargeTick=0;
+    double power() const {
+        if(phase==Ready)
+            return (serveTick<=sweep?serveTick:2*sweep-serveTick)/double(sweep);
+        return sqrt(double(chargeTick)/fullCharge);
+    }
     Phase phase=Ready;
     bool paused=false;
     Game(){ resetPoint(); }
@@ -68,6 +76,7 @@ struct Game {
         ball={server()?883.:77.,316,0,0};
         rally=bounces=0;
         wait=flash=0;
+        serveTick=chargeTick=0;
     }
     void award(int side){
         ++score[side];
@@ -76,8 +85,9 @@ struct Game {
         else resetPoint();
     }
     // 상대 코트 착지점을 정하고 네트 양쪽 모서리를 지나는 데 필요한 발사각을 계산한다.
-    void strike(bool human, double offset){
+    void strike(bool human, double offset, double boost=0, double forward=0){
         double pace=limit(620+18*rally,620,850);
+        pace*=1+.40*boost+.10*forward;
         double landing=human?190.:690.+((rally+score[0]+score[1])%4)*35;
         ball.vx=human?-pace:pace;
         double flight=(landing-ball.x)/ball.vx;
@@ -104,11 +114,16 @@ struct Game {
             *this=Game{};
             goal=mode;
         }else if(phase==Ready){
+            double selected=power();
             phase=Rally;
-            strike(server()==1,0);
+            strike(server()==1,0,selected);
         }
     }
-    void tick(int dx,int dy){
+    void tick(int dx,int dy,bool shift=false){
+        if(phase==Ready){
+            serveTick=(serveTick+1)%(2*sweep);
+            return;
+        }
         if(phase==Rebound){
             ball.fly(dt);
             if(ball.y>bottom){
@@ -120,6 +135,9 @@ struct Game {
             return;
         }
         if(phase!=Rally) return;
+        // 받는 동안만 충전한다. 키를 놓으면 다음 타격까지 현재 값을 유지한다.
+        if(ball.vx>0 && shift && chargeTick<fullCharge) ++chargeTick;
+        double previousX=player.x;
         double speed=420*dt*(dx && dy?.70710678:1);
         player.move(dx*speed,dy*speed,true);
         double target=ball.vx<0?ball.y:316;
@@ -158,14 +176,16 @@ struct Game {
             ball.x=p.x+(right?-1:1)*(p.hw+radius);
             ++rally;
             if(rally>best) best=rally;
-            strike(right,(ball.y-p.y)/(p.hh+radius));
+            double forward=(previousX-player.x)/(420*dt);
+            strike(right,(ball.y-p.y)/(p.hh+radius),right?power():0,right?forward:0);
+            chargeTick=0;
             flash=.12;
         } else if(ball.x<-radius || ball.x>W+radius) award(right?0:1);
     }
-    void advance(double seconds,int dx,int dy){
+    void advance(double seconds,int dx,int dy,bool shift=false){
         if(paused) return;
         acc+=limit(seconds,0,.25);
-        while(acc+1e-12>=dt){ tick(dx,dy); acc-=dt; }
+        while(acc+1e-12>=dt){ tick(dx,dy,shift); acc-=dt; }
     }
     void Run();
     void draw() const;

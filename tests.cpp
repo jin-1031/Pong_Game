@@ -4,7 +4,66 @@
 #include <cstdio>
 using namespace pong;
 
+static void testPower(){
+    for(int side : {0,1}){
+        Game g;
+        if(!side){g.award(0);g.award(1);}
+        assert(g.server()==side);
+        for(int tick=0;tick<=960;tick++){
+            int t=tick%480;
+            double p=(t<=240?t:480-t)/240.;
+            assert(fabs(g.power()-p)<1e-9);
+            Game shot=g;
+            shot.start();
+            assert(fabs(shot.ball.vx-(side?-620:620)*(1+.4*p))<1e-6);
+            for(int i=0;i<240 && (side?shot.ball.x>465:shot.ball.x<495);i++)
+                shot.tick(0,0);
+            assert(shot.phase==Rally && (side?shot.ball.x<=465:shot.ball.x>=495));
+            g.tick(0,0,true);
+        }
+    }
+    for(int ticks=0;ticks<=110;ticks++){
+        Game g;
+        g.phase=Rally;
+        g.ball={540,200,550,0};
+        for(int i=0;i<ticks;i++) g.tick(0,0,true);
+        double p=sqrt(limit(ticks/96.,0,1));
+        assert(fabs(g.power()-p)<1e-9);
+        g.paused=true;
+        g.advance(.2,0,0,true);
+        g.paused=false;
+        g.tick(0,0,false);
+        assert(fabs(g.power()-p)<1e-9);
+        for(int dx : {-1,0,1}){
+            Game hit=g;
+            hit.ball={889,316,700,0};
+            hit.tick(dx,0,false);
+            assert(hit.rally==1 && hit.power()==0);
+            assert(fabs(hit.ball.vx+638*(1+.4*p-.1*dx))<1e-6);
+            hit.tick(0,0,true);
+            assert(hit.power()==0);
+        }
+    }
+    Game wall;
+    wall.phase=Rally;
+    wall.player.x=948;
+    wall.ball={931,316,700,0};
+    wall.tick(1,0,true);
+    assert(fabs(wall.ball.vx+638*(1+.4*sqrt(1./96)))<1e-6);
+    for(int fps : {30,60,120,144}){
+        Game g;
+        g.phase=Rally;
+        g.ball={540,200,550,0};
+        for(int i=0;i<fps/6;i++) g.advance(1./fps,0,0,true);
+        assert(g.chargeTick==40);
+        g.award(1);
+        assert(g.power()==0 && !g.chargeTick);
+    }
+    puts("PASS: serve sweep, charge, release, pause, impact speed, movement and resets");
+}
+
 int main(){
+    testPower();
     for(int fps : {30,60,120,144}){
         Game g;
         g.phase=Rally;
