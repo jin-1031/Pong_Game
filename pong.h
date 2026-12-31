@@ -49,7 +49,7 @@ struct Paddle {
 
 enum Phase { Ready, Rally, Rebound, Finished };
 struct Game {
-    Paddle cpu{55,316}, player{905,316};
+    Paddle opponent{55,316}, player{905,316};
     Ball ball;
     int score[2]={}, rally=0,best=0,bounces=0,pending=0;
     int goal=11;
@@ -75,7 +75,7 @@ struct Game {
     }
     void resetPoint(){
         phase=Ready;
-        cpu={55,316}; player={905,316};
+        opponent={55,316}; player={905,316};
         ball={server()?883.:77.,316,0,0};
         rally=bounces=0;
         wait=flash=0;
@@ -150,7 +150,7 @@ struct Game {
         double speed=420*dt*(dx && dy?.70710678:1);
         player.move(dx*speed,dy*speed,true);
         double target=ball.vx<0?ball.y:316;
-        cpu.move(0,limit(target-cpu.y,-230*dt,230*dt),false);
+        opponent.move(0,limit(target-opponent.y,-230*dt,230*dt),false);
         flash=limit(flash-dt,0,1);
         double left=dt;
         while(left>1e-10){
@@ -180,7 +180,7 @@ struct Game {
             ball.vy=fabs(ball.vy);
         }
         bool right=ball.vx>0;
-        Paddle p=right?player:cpu;
+        Paddle p=right?player:opponent;
         if(fabs(ball.x-p.x)<=p.hw+radius && fabs(ball.y-p.y)<=p.hh+radius){
             ball.x=p.x+(right?-1:1)*(p.hw+radius);
             ++rally;

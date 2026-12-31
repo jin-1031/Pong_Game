@@ -147,5 +147,5 @@ int main(){
     g.start();
     for(int i=0;i<4800 && g.phase==Rally;i++) g.tick(0,0);
     assert(g.best>=2);
-    puts("PASS: physics, net, scoring, controls, rallies and 6500 CPU returns");
+    puts("PASS: physics, net, scoring, controls, rallies and 6500 PC returns");
 }

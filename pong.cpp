@@ -44,14 +44,14 @@ void court(){
 void Game::draw() const {
     ClearBackground(ink);
     court();
-    DrawText("CPU",36,37,22,ice);
+    DrawText("PC",36,37,22,ice);
     DrawText("YOU",W-88,37,22,coral);
     center(TextFormat("%02d",score[0]),155,19,56,ice);
     center(TextFormat("%02d",score[1]),W-155,19,56,coral);
     if(phase!=Finished) DrawCircle(server()?738:222,47,5,white);
     center("P O N G",mid,15,32,white);
     center(TextFormat("FIRST TO %d   /   WIN BY 2",goal),mid,62,16,muted);
-    bat(cpu,ice,flash>0 && ball.vx>0);
+    bat(opponent,ice,flash>0 && ball.vx>0);
     bat(player,coral,flash>0 && ball.vx<0);
     if(phase!=Finished){
         int x=int(ball.x),y=int(ball.y);
@@ -60,8 +60,8 @@ void Game::draw() const {
     }
     const char* banner=nullptr;
     if(paused) banner="PAUSED   /   P TO RESUME";
-    else if(phase==Ready) banner=server()?"YOUR SERVE    [ SPACE ]":"CPU SERVE    [ SPACE ]";
-    else if(phase==Finished) banner=score[1]>score[0]?"YOU WIN    [ SPACE ]":"CPU WINS    [ SPACE ]";
+    else if(phase==Ready) banner=server()?"YOUR SERVE    [ SPACE ]":"PC SERVE    [ SPACE ]";
+    else if(phase==Finished) banner=score[1]>score[0]?"YOU WIN    [ SPACE ]":"PC WINS    [ SPACE ]";
     else if(phase==Rebound) banner="NET !";
     if(banner){
         int w=MeasureText(banner,22)+48;
@@ -69,7 +69,7 @@ void Game::draw() const {
         center(banner,mid,131,22,white);
     }
     if(deuce() && phase!=Finished)
-        center(score[0]==score[1]?"DEUCE":score[0]>score[1]?"ADV CPU":"ADV YOU",mid,173,20,white);
+        center(score[0]==score[1]?"DEUCE":score[0]>score[1]?"ADV PC":"ADV YOU",mid,173,20,white);
     DrawText(TextFormat("RALLY  %02d",rally),32,464,20,white);
     DrawText(TextFormat("BEST  %02d",best),W-145,464,20,white);
     if(phase==Ready){

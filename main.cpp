@@ -2,7 +2,7 @@
 #include "pong.h"
 
 int main(){
-    InitWindow(pong::W,pong::H,"PONG / Table Tennis");
+    InitWindow(pong::W,pong::H,"Pong");
     SetTargetFPS(120);
     pong::Game game;
     game.Run();
