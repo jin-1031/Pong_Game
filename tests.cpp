@@ -1,0 +1,77 @@
+#include <initializer_list>
+#include "pong.h"
+#include <cassert>
+#include <cstdio>
+using namespace pong;
+
+int main(){
+    for(int fps : {30,60,120,144}){
+        Game g;
+        g.phase=Rally;
+        g.ball={200,220,200,-100};
+        for(int i=0;i<fps/2;i++) g.advance(1./fps,0,0);
+        assert(fabs(g.ball.y-326.25)<1e-6 && fabs(g.ball.vy-525)<1e-6);
+        assert(fabs(g.ball.x-300)<1e-6);
+    }
+    for(int dir : {-1,1}){
+        Game g;
+        g.phase=Rally;
+        g.ball={mid-dir*60.,360,dir*40000.,0};
+        g.tick(0,0);
+        assert(g.phase==Rebound && g.ball.vx*dir<0);
+        assert(g.ball.x==mid-dir*12);
+        g.paused=true;
+        g.advance(.2,0,0);
+        assert(g.wait==delay);
+        g.paused=false;
+        for(int i=0;i<155;i++) g.tick(0,0);
+        assert(!g.score[0] && !g.score[1] && g.ball.vx*dir<0);
+        g.tick(0,0);
+        for(int i=0;i<300;i++) g.tick(0,0);
+        assert(g.score[dir>0]==1 && g.score[dir<0]==0 && g.phase==Ready);
+    }
+    assert((Ball{480,328,40,400}.netTime(dt)<dt));
+    assert((Ball{420,323,40000,0}.netTime(dt)>dt));
+    Game a;
+    a.start();
+    a.ball={700,426,200,300};
+    a.tick(0,0);
+    assert(a.bounces==1 && a.ball.vy<0 && a.ball.y<bottom);
+    a.ball={700,426,200,300};
+    a.tick(0,0);
+    assert(a.score[0]==1);
+    for(int goal : {3,11}){
+        Game g;
+        g.goal=goal;
+        assert(g.server()==1);
+        for(int i=0;i<goal-1;i++){g.award(1);g.award(0);}
+        assert(g.deuce() && g.server()==1);
+        g.award(1);
+        assert(g.phase==Ready && g.server()==0);
+        g.award(0); g.award(0); g.award(0);
+        assert(g.phase==Finished && g.score[0]==goal+2);
+        g.start();
+        assert(!g.score[0] && !g.score[1] && g.goal==goal);
+    }
+    for(int sign : {-1,1}){
+        Paddle p{900,300};
+        p.move(sign*2000,sign*2000,true);
+        assert(p.x>=mid+64 && p.x<=W-p.hw && p.y>=96+p.hh && p.y<=table-p.hh);
+        p.move(sign*2000,sign*2000,false);
+        assert(p.x>=p.hw && p.x<=mid-64 && p.y>=96+p.hh && p.y<=table-p.hh);
+    }
+    for(int y=103;y<=427;y++) for(int r=0;r<20;r++){
+        Game g;
+        g.phase=Rally;
+        g.ball={70,double(y),0,0};
+        g.rally=r;
+        g.strike(false,0);
+        for(int i=0;i<400 && g.phase==Rally && g.ball.x<500;i++) g.tick(0,0);
+        assert(g.phase==Rally && g.ball.x>=500);
+    }
+    Game g;
+    g.start();
+    for(int i=0;i<4800 && g.phase==Rally;i++) g.tick(0,0);
+    assert(g.best>=2);
+    puts("PASS: physics, net, scoring, controls, rallies and 6500 CPU returns");
+}
