@@ -9,9 +9,9 @@ static void testPower(){
         Game g;
         if(!side){g.award(0);g.award(1);}
         assert(g.server()==side);
-        for(int tick=0;tick<=960;tick++){
-            int t=tick%480;
-            double p=(t<=240?t:480-t)/240.;
+        for(int tick=0;tick<=1152;tick++){
+            int t=tick%576;
+            double p=(t<=288?t:576-t)/288.;
             assert(fabs(g.power()-p)<1e-9);
             Game shot=g;
             shot.start();
@@ -22,12 +22,12 @@ static void testPower(){
             g.tick(0,0,true);
         }
     }
-    for(int ticks=0;ticks<=110;ticks++){
+    for(int ticks=0;ticks<=210;ticks++){
         Game g;
         g.phase=Rally;
-        g.ball={540,200,550,0};
+        g.ball={540,215,270,-360};
         for(int i=0;i<ticks;i++) g.tick(0,0,true);
-        double p=sqrt(limit(ticks/96.,0,1));
+        double p=limit(ticks/192.,0,1);
         assert(fabs(g.power()-p)<1e-9);
         g.paused=true;
         g.advance(.2,0,0,true);
@@ -41,19 +41,42 @@ static void testPower(){
             assert(hit.rally==1 && hit.power()==0);
             assert(fabs(hit.ball.vx+638*(1+.4*p-.1*dx))<1e-6);
             hit.tick(0,0,true);
-            assert(hit.power()==0);
+            assert(hit.chargeTick==1);
         }
     }
+    Game early;
+    early.pressSpace(false);
+    assert(early.phase==Rally);
+    for(int i=0;i<192;i++){
+        early.tick(0,0,true);
+        if((i+1)%48==0) assert(early.power()==(i+1)/192.);
+    }
+    for(int i=0;i<240 && early.rally==0;i++) early.tick(0,0,false);
+    assert(early.rally==1 && early.ball.vx>0 && early.power()==1);
+    early.pressSpace(true);
+    early.tick(0,0,true);
+    assert(early.power()==0 && early.phase==Rally);
+    early.tick(0,0,false);
+    early.tick(0,0,true);
+    early.tick(0,0,false);
+    early.tick(0,0,true);
+    assert(early.chargeTick==2);
+    early.paused=true;
+    early.pressSpace(false);
+    assert(early.chargeTick==2);
+    early.paused=false;
+    early.pressSpace(false);
+    assert(early.power()==0);
     Game wall;
     wall.phase=Rally;
     wall.player.x=948;
     wall.ball={931,316,700,0};
     wall.tick(1,0,true);
-    assert(fabs(wall.ball.vx+638*(1+.4*sqrt(1./96)))<1e-6);
+    assert(fabs(wall.ball.vx+638*(1+.4*1./192))<1e-6);
     for(int fps : {30,60,120,144}){
         Game g;
         g.phase=Rally;
-        g.ball={540,200,550,0};
+        g.ball={540,215,270,-360};
         for(int i=0;i<fps/6;i++) g.advance(1./fps,0,0,true);
         assert(g.chargeTick==40);
         g.award(1);

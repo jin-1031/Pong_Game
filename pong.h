@@ -54,13 +54,14 @@ struct Game {
     int score[2]={}, rally=0,best=0,bounces=0,pending=0;
     int goal=11;
     double wait=0,acc=0,flash=0;
-    // 240 Hz 기준 서브 편도 1초, 랠리 최대 충전 0.4초
-    static constexpr int sweep=240, fullCharge=96;
+    // 240 Hz 기준 서브 편도 1.2초, 랠리 최대 충전 0.8초
+    static constexpr int sweep=288, fullCharge=192;
     int serveTick=0, chargeTick=0;
+    bool waitForRelease=false;
     double power() const {
         if(phase==Ready)
             return (serveTick<=sweep?serveTick:2*sweep-serveTick)/double(sweep);
-        return sqrt(double(chargeTick)/fullCharge);
+        return double(chargeTick)/fullCharge;
     }
     Phase phase=Ready;
     bool paused=false;
@@ -77,6 +78,7 @@ struct Game {
         rally=bounces=0;
         wait=flash=0;
         serveTick=chargeTick=0;
+        waitForRelease=false;
     }
     void award(int side){
         ++score[side];
@@ -119,6 +121,13 @@ struct Game {
             strike(server()==1,0,selected);
         }
     }
+    void pressSpace(bool shift){
+        if(paused) return;
+        if(phase==Rally){
+            chargeTick=0;
+            waitForRelease=shift;
+        }else start();
+    }
     void tick(int dx,int dy,bool shift=false){
         if(phase==Ready){
             serveTick=(serveTick+1)%(2*sweep);
@@ -135,8 +144,9 @@ struct Game {
             return;
         }
         if(phase!=Rally) return;
-        // 받는 동안만 충전한다. 키를 놓으면 다음 타격까지 현재 값을 유지한다.
-        if(ball.vx>0 && shift && chargeTick<fullCharge) ++chargeTick;
+        // 타격 직후부터 다시 충전할 수 있다. 취소 시에는 Shift를 놓을 때까지 대기한다.
+        if(!shift) waitForRelease=false;
+        if(shift && !waitForRelease && chargeTick<fullCharge) ++chargeTick;
         double previousX=player.x;
         double speed=420*dt*(dx && dy?.70710678:1);
         player.move(dx*speed,dy*speed,true);
@@ -178,7 +188,7 @@ struct Game {
             if(rally>best) best=rally;
             double forward=(previousX-player.x)/(420*dt);
             strike(right,(ball.y-p.y)/(p.hh+radius),right?power():0,right?forward:0);
-            chargeTick=0;
+            if(right) chargeTick=0;
             flash=.12;
         } else if(ball.x<-radius || ball.x>W+radius) award(right?0:1);
     }

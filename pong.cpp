@@ -74,9 +74,8 @@ void Game::draw() const {
     DrawText(TextFormat("BEST  %02d",best),W-145,464,20,white);
     if(phase==Ready || phase==Rally){
         bool serve=phase==Ready;
-        bool incoming=phase==Rally && ball.vx>0;
         double value=power();
-        DrawText(serve?"SERVE":incoming?"POWER":"WAIT",225,465,18,serve||incoming?white:muted);
+        DrawText(serve?"SERVE":"POWER",225,465,18,white);
         constexpr int start=306, span=340;
         DrawRectangle(start,464,span,18,grid);
         int fill=int(span*value+.5);
@@ -86,12 +85,21 @@ void Game::draw() const {
             DrawRectangle(start+x,464,15,18,Fade(tint,.18f));
             DrawRectangle(start+x,464,int(limit(fill-x,0,15)),18,tint);
         }
+        for(int mark=1;mark<=3;mark++){
+            int x=start+span*mark/4;
+            DrawRectangle(x-2,461,3,24,ink);
+            DrawRectangle(x-1,458,2,7,white);
+            DrawRectangle(x-1,481,2,7,white);
+        }
         DrawRectangle(start+fill-2,460,4,26,white);
         DrawText(TextFormat("%3d%%",int(value*100+.5)),665,464,20,white);
     }else center(phase==Finished?"MATCH OVER":"POINT PENDING",mid,465,18,muted);
     if(phase==Ready && !score[0] && !score[1])
         DrawText("TAB   3 / 11 PTS",32,124,16,muted);
-    center("WASD / ARROWS   MOVE       SHIFT   CHARGE       P   PAUSE       R   RESET       ESC   EXIT",mid,505,16,muted);
+    center(phase==Rally
+        ? "WASD / ARROWS   MOVE     SHIFT   CHARGE     SPACE   CANCEL     P   PAUSE     R   RESET     ESC   EXIT"
+        : "WASD / ARROWS   MOVE       SHIFT   CHARGE       P   PAUSE       R   RESET       ESC   EXIT",
+        mid,505,16,muted);
 }
 
 void Game::Run(){
@@ -104,10 +112,11 @@ void Game::Run(){
         if(phase==Ready && !score[0] && !score[1] && IsKeyPressed(KEY_TAB))
             goal=goal==3?11:3;
         if(IsKeyPressed(KEY_P) && (phase==Rally || phase==Rebound)) paused=!paused;
-        if(!paused && IsKeyPressed(KEY_SPACE)) start();
+        bool shift=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
+        if(IsKeyPressed(KEY_SPACE)) pressSpace(shift);
         int dx=(IsKeyDown(KEY_RIGHT)||IsKeyDown(KEY_D))-(IsKeyDown(KEY_LEFT)||IsKeyDown(KEY_A));
         int dy=(IsKeyDown(KEY_DOWN)||IsKeyDown(KEY_S))-(IsKeyDown(KEY_UP)||IsKeyDown(KEY_W));
-        advance(GetFrameTime(),dx,dy,IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT));
+        advance(GetFrameTime(),dx,dy,shift);
         BeginDrawing();
         draw();
         EndDrawing();
