@@ -12,77 +12,69 @@ static void testPower(){
         for(int tick=0;tick<=1152;tick++){
             int t=tick%576;
             double p=(t<=288?t:576-t)/288.;
-            assert(fabs(g.power()-p)<1e-9);
+            assert(fabs(g.servePower()-p)<1e-9);
             Game shot=g;
             shot.start();
             assert(fabs(shot.ball.vx-(side?-620:620)*(1+.4*p))<1e-6);
             for(int i=0;i<240 && (side?shot.ball.x>465:shot.ball.x<495);i++)
                 shot.tick(0,0);
             assert(shot.phase==Rally && (side?shot.ball.x<=465:shot.ball.x>=495));
-            g.tick(0,0,true);
+            g.tick(0,0);
         }
     }
-    for(int ticks=0;ticks<=210;ticks++){
-        Game g;
-        g.phase=Rally;
-        g.ball={540,215,270,-360};
-        for(int i=0;i<ticks;i++) g.tick(0,0,true);
-        double p=limit(ticks/192.,0,1);
-        assert(fabs(g.power()-p)<1e-9);
-        g.paused=true;
-        g.advance(.2,0,0,true);
-        g.paused=false;
-        g.tick(0,0,false);
-        assert(fabs(g.power()-p)<1e-9);
-        for(int dx : {-1,0,1}){
-            Game hit=g;
-            hit.ball={889,316,700,0};
-            hit.tick(dx,0,false);
-            assert(hit.rally==1 && hit.power()==0);
-            assert(fabs(hit.ball.vx+638*(1+.4*p-.1*dx))<1e-6);
-            hit.tick(0,0,true);
-            assert(hit.chargeTick==1);
+    const int expected[]={80,100,120,140};
+    const int degrees[]={5,9,14,20};
+    for(int dx : {-1,0,1}) for(int rally : {0,6,15}){
+        for(int pos=-44;pos<=44;pos++){
+            double previous=-1;
+            for(int i=0;i<4;i++){
+                Game hit;
+                assert(hit.shot==1);
+                hit.start();
+                hit.rally=rally;
+                hit.selectShot(i);
+                // 충돌 시 공의 높이는 일정하게 두고 라켓의 높이만 변경한다.
+                hit.player.y=316-pos;
+                hit.ball={889,316,700,-gravity*dt/2};
+                hit.tick(dx,0);
+                assert(hit.rally==rally+1 && hit.shot==i);
+                double speed=limit(620+18*(rally+1),620,850)*(expected[i]/100.-dx*.1);
+                assert(fabs(hit.ball.vx+speed)<1e-6);
+                Game center=hit;
+                center.strike(true,0,-1,-dx);
+                double delta=(atan2(hit.ball.vy,speed)-atan2(center.ball.vy,speed))*180/3.141592653589793;
+                assert(fabs(delta-pos*degrees[i]/44.)<1e-6);
+                if(pos!=0) assert(fabs(delta)>previous);
+                previous=fabs(delta);
+            }
         }
     }
-    Game early;
-    early.pressSpace(false);
-    assert(early.phase==Rally);
-    for(int i=0;i<192;i++){
-        early.tick(0,0,true);
-        if((i+1)%48==0) assert(early.power()==(i+1)/192.);
-    }
-    for(int i=0;i<240 && early.rally==0;i++) early.tick(0,0,false);
-    assert(early.rally==1 && early.ball.vx>0 && early.power()==1);
-    early.pressSpace(true);
-    early.tick(0,0,true);
-    assert(early.power()==0 && early.phase==Rally);
-    early.tick(0,0,false);
-    early.tick(0,0,true);
-    early.tick(0,0,false);
-    early.tick(0,0,true);
-    assert(early.chargeTick==2);
-    early.paused=true;
-    early.pressSpace(false);
-    assert(early.chargeTick==2);
-    early.paused=false;
-    early.pressSpace(false);
-    assert(early.power()==0);
+    Game game;
+    game.selectShot(3);
+    assert(game.shot==1);
+    game.start();
+    game.selectShot(2);
+    game.paused=true;
+    game.selectShot(3);
+    assert(game.shot==2);
+    game.paused=false;
+    game.selectShot(3);
+    for(int i=0;i<400 && game.rally==0;i++) game.tick(0,0);
+    assert(game.rally==1 && game.shot==3);
+    game.award(1);
+    game.start();
+    assert(game.shot==3 && game.ball.vx==-620);
+    game.score[1]=10;
+    game.award(1);
+    game.start();
+    assert(game.phase==Ready && game.shot==1);
     Game wall;
-    wall.phase=Rally;
+    wall.start();
     wall.player.x=948;
     wall.ball={931,316,700,0};
-    wall.tick(1,0,true);
-    assert(fabs(wall.ball.vx+638*(1+.4*1./192))<1e-6);
-    for(int fps : {30,60,120,144}){
-        Game g;
-        g.phase=Rally;
-        g.ball={540,215,270,-360};
-        for(int i=0;i<fps/6;i++) g.advance(1./fps,0,0,true);
-        assert(g.chargeTick==40);
-        g.award(1);
-        assert(g.power()==0 && !g.chargeTick);
-    }
-    puts("PASS: serve sweep, charge, release, pause, impact speed, movement and resets");
+    wall.tick(1,0);
+    assert(fabs(wall.ball.vx+638)<1e-6);
+    puts("PASS: 2306 serve samples, 3204 shot combinations, selection and resets");
 }
 
 int main(){

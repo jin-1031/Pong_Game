@@ -54,14 +54,16 @@ struct Game {
     int score[2]={}, rally=0,best=0,bounces=0,pending=0;
     int goal=11;
     double wait=0,acc=0,flash=0;
-    // 240 Hz 기준 서브 편도 1.2초, 랠리 최대 충전 0.8초
-    static constexpr int sweep=288, fullCharge=192;
-    int serveTick=0, chargeTick=0;
-    bool waitForRelease=false;
-    double power() const {
-        if(phase==Ready)
-            return (serveTick<=sweep?serveTick:2*sweep-serveTick)/double(sweep);
-        return double(chargeTick)/fullCharge;
+    static constexpr int sweep=288; // 240 Hz에서 서브 편도 1.2초
+    int serveTick=0;
+    int shot=1; // Q, W, E, R 순서. 새 경기의 기본값은 W.
+    static constexpr int percent[]={80,100,120,140};
+    static constexpr int angleDegrees[]={5,9,14,20};
+    double servePower() const {
+        return (serveTick<=sweep?serveTick:2*sweep-serveTick)/double(sweep);
+    }
+    void selectShot(int index){
+        if(phase==Rally && !paused && index>=0 && index<4) shot=index;
     }
     Phase phase=Ready;
     bool paused=false;
@@ -77,8 +79,7 @@ struct Game {
         ball={server()?883.:77.,316,0,0};
         rally=bounces=0;
         wait=flash=0;
-        serveTick=chargeTick=0;
-        waitForRelease=false;
+        serveTick=0;
     }
     void award(int side){
         ++score[side];
@@ -87,9 +88,11 @@ struct Game {
         else resetPoint();
     }
     // 상대 코트 착지점을 정하고 네트 양쪽 모서리를 지나는 데 필요한 발사각을 계산한다.
-    void strike(bool human, double offset, double boost=0, double forward=0){
+    void strike(bool human, double offset, double serve=-1, double forward=0){
         double pace=limit(620+18*rally,620,850);
-        pace*=1+.40*boost+.10*forward;
+        bool playerHit=human && serve<0;
+        if(serve>=0) pace*=1+.40*serve;
+        else if(playerHit) pace*=percent[shot]/100.+.10*forward;
         double landing=human?190.:690.+((rally+score[0]+score[1])%4)*35;
         ball.vx=human?-pace:pace;
         double flight=(landing-ball.x)/ball.vx;
@@ -100,7 +103,13 @@ struct Game {
             if(vy>clear) vy=clear;
         }
         // 라켓 아래쪽에 맞으면 낮게, 위쪽에 맞으면 높게 나간다.
-        ball.vy=vy+(human?offset*160:0);
+        ball.vy=vy;
+        if(playerHit){
+            constexpr double rad=3.141592653589793/180;
+            // 수평 속도가 달라도 같은 단계에서는 같은 각도만큼 조절한다.
+            double angle=atan2(vy,pace)+limit(offset,-1,1)*angleDegrees[shot]*rad;
+            ball.vy=pace*tan(limit(angle,-82*rad,82*rad));
+        }
         // 높은 위치에서 반구할 때 화면 위쪽에 부딪히지 않도록 최고점을 제한한다.
         double upward=-sqrt(2*gravity*limit(ball.y-104,0,table));
         if(!human && ball.vy<upward){
@@ -116,19 +125,12 @@ struct Game {
             *this=Game{};
             goal=mode;
         }else if(phase==Ready){
-            double selected=power();
+            double selected=servePower();
             phase=Rally;
             strike(server()==1,0,selected);
         }
     }
-    void pressSpace(bool shift){
-        if(paused) return;
-        if(phase==Rally){
-            chargeTick=0;
-            waitForRelease=shift;
-        }else start();
-    }
-    void tick(int dx,int dy,bool shift=false){
+    void tick(int dx,int dy){
         if(phase==Ready){
             serveTick=(serveTick+1)%(2*sweep);
             return;
@@ -144,9 +146,6 @@ struct Game {
             return;
         }
         if(phase!=Rally) return;
-        // 타격 직후부터 다시 충전할 수 있다. 취소 시에는 Shift를 놓을 때까지 대기한다.
-        if(!shift) waitForRelease=false;
-        if(shift && !waitForRelease && chargeTick<fullCharge) ++chargeTick;
         double previousX=player.x;
         double speed=420*dt*(dx && dy?.70710678:1);
         player.move(dx*speed,dy*speed,true);
@@ -187,15 +186,14 @@ struct Game {
             ++rally;
             if(rally>best) best=rally;
             double forward=(previousX-player.x)/(420*dt);
-            strike(right,(ball.y-p.y)/(p.hh+radius),right?power():0,right?forward:0);
-            if(right) chargeTick=0;
+            strike(right,(ball.y-p.y)/p.hh,-1,forward);
             flash=.12;
         } else if(ball.x<-radius || ball.x>W+radius) award(right?0:1);
     }
-    void advance(double seconds,int dx,int dy,bool shift=false){
+    void advance(double seconds,int dx,int dy){
         if(paused) return;
         acc+=limit(seconds,0,.25);
-        while(acc+1e-12>=dt){ tick(dx,dy,shift); acc-=dt; }
+        while(acc+1e-12>=dt){ tick(dx,dy); acc-=dt; }
     }
     void Run();
     void draw() const;

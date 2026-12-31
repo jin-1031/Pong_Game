@@ -72,10 +72,9 @@ void Game::draw() const {
         center(score[0]==score[1]?"DEUCE":score[0]>score[1]?"ADV CPU":"ADV YOU",mid,173,20,white);
     DrawText(TextFormat("RALLY  %02d",rally),32,464,20,white);
     DrawText(TextFormat("BEST  %02d",best),W-145,464,20,white);
-    if(phase==Ready || phase==Rally){
-        bool serve=phase==Ready;
-        double value=power();
-        DrawText(serve?"SERVE":"POWER",225,465,18,white);
+    if(phase==Ready){
+        double value=servePower();
+        DrawText("SERVE",225,465,18,white);
         constexpr int start=306, span=340;
         DrawRectangle(start,464,span,18,grid);
         int fill=int(span*value+.5);
@@ -93,18 +92,24 @@ void Game::draw() const {
         }
         DrawRectangle(start+fill-2,460,4,26,white);
         DrawText(TextFormat("%3d%%",int(value*100+.5)),665,464,20,white);
+    }else if(phase==Rally){
+        const char* labels[]={"Q  SOFT","W  NORMAL","E  HARD","R  SMASH"};
+        for(int i=0;i<4;i++){
+            int x=mid-222+i*148;
+            bool active=i==shot;
+            DrawRectangle(x-70,452,140,42,active?coral:grid);
+            center(labels[i],x,456,18,active?ink:white);
+            center(TextFormat("%d%%",percent[i]),x,476,14,active?ink:muted);
+        }
     }else center(phase==Finished?"MATCH OVER":"POINT PENDING",mid,465,18,muted);
     if(phase==Ready && !score[0] && !score[1])
         DrawText("TAB   3 / 11 PTS",32,124,16,muted);
-    center(phase==Rally
-        ? "WASD / ARROWS   MOVE     SHIFT   CHARGE     SPACE   CANCEL     P   PAUSE     R   RESET     ESC   EXIT"
-        : "WASD / ARROWS   MOVE       SHIFT   CHARGE       P   PAUSE       R   RESET       ESC   EXIT",
-        mid,505,16,muted);
+    center("ARROWS   MOVE     Q W E R   SHOT     P   PAUSE     BACKSPACE   RESET     ESC   EXIT",mid,505,16,muted);
 }
 
 void Game::Run(){
     while(!WindowShouldClose()){
-        if(IsKeyPressed(KEY_R)){
+        if(IsKeyPressed(KEY_BACKSPACE)){
             int mode=goal;
             *this=Game{};
             goal=mode;
@@ -112,11 +117,12 @@ void Game::Run(){
         if(phase==Ready && !score[0] && !score[1] && IsKeyPressed(KEY_TAB))
             goal=goal==3?11:3;
         if(IsKeyPressed(KEY_P) && (phase==Rally || phase==Rebound)) paused=!paused;
-        bool shift=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
-        if(IsKeyPressed(KEY_SPACE)) pressSpace(shift);
-        int dx=(IsKeyDown(KEY_RIGHT)||IsKeyDown(KEY_D))-(IsKeyDown(KEY_LEFT)||IsKeyDown(KEY_A));
-        int dy=(IsKeyDown(KEY_DOWN)||IsKeyDown(KEY_S))-(IsKeyDown(KEY_UP)||IsKeyDown(KEY_W));
-        advance(GetFrameTime(),dx,dy,shift);
+        if(!paused && IsKeyPressed(KEY_SPACE)) start();
+        const int keys[]={KEY_Q,KEY_W,KEY_E,KEY_R};
+        for(int i=0;i<4;i++) if(IsKeyPressed(keys[i])) selectShot(i);
+        int dx=IsKeyDown(KEY_RIGHT)-IsKeyDown(KEY_LEFT);
+        int dy=IsKeyDown(KEY_DOWN)-IsKeyDown(KEY_UP);
+        advance(GetFrameTime(),dx,dy);
         BeginDrawing();
         draw();
         EndDrawing();
